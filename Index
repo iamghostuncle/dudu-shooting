@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<!-- LEVEL 1.5: Bubu Shooter
+
+     Bubu shoots hearts at the falling space monsters.
+     Don't let them reach the bottom, or you lose a life!
+
+     Same 3 building blocks as before:
+       CSS = how it LOOKS,  HTML = what is ON the page,  JavaScript = what it DOES.
+
+     NEW this time: a <canvas>. It is an empty drawing board.
+     JavaScript draws on it again and again, about 60 times per second.
+     That is how every moving game works: erase, move things a tiny bit, draw again.
+
+     IMPORTANT: bear.png must be in the SAME folder as this file. -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bubu Shooter</title>
+
+  <!-- ===================== PART 1: CSS (the look) ===================== -->
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #1e1b4b;
+      color: white;
+      text-align: center;
+      margin: 0;
+      padding: 16px;
+    }
+
+    h1 { margin: 8px 0; }
+
+    #hud {                          /* the Score / Lives line */
+      font-size: 20px;
+      margin: 8px 0;
+    }
+
+    #game {                         /* the drawing board */
+      display: block;
+      width: 100%;
+      max-width: 400px;
+      height: auto;
+      margin: 10px auto;
+      background-color: #312e81;
+      border-radius: 16px;
+      touch-action: none;           /* dragging your finger does not scroll the page */
+    }
+
+    #message {
+      min-height: 28px;
+      font-size: 20px;
+      margin: 8px 0 14px;
+    }
+
+    #startBtn {
+      font-size: 20px;
+      padding: 12px 28px;
+      border: none;
+      border-radius: 999px;
+      background-color: #facc15;
+      cursor: pointer;
+    }
+
+    #startBtn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ===================== PART 2: HTML (what is on the page) ===================== -->
+  <h1>🐻 Bubu Shooter</h1>
+
+  <p id="hud">Score: <span id="score">0</span> &nbsp;|&nbsp; Lives: <span id="lives">❤️❤️❤️</span></p>
+
+  <canvas id="game" width="400" height="520"></canvas>
+
+  <p id="message">Move your mouse or finger, or use the ← → keys. Bubu shoots hearts by herself!</p>
+  <button id="startBtn">Start</button>
+
+  <!-- ===================== PART 3: JavaScript (the brain) ===================== -->
+  <script>
+    // ---------- 1. SETTINGS: change these numbers to change the game! ----------
+    const START_LIVES   = 3;      // how many lives you begin with
+    const SHOOT_DELAY   = 0.30;   // seconds between shots (smaller = shoots faster)
+    const BULLET_SPEED  = 520;    // how fast hearts fly up
+    const PLAYER_SPEED  = 320;    // how fast the arrow keys move Bubu
+    const PLAYER_SIZE   = 70;     // size of Bubu in pixels
+    const ENEMY_EMOJI   = "👾";   // try 🍅 or 👻 or 🐛
+    const ENEMY_RADIUS  = 20;     // how big the monsters are
+    const BULLET_RADIUS = 10;
+
+    // ---------- 2. FIND the canvas and the other things on the page ----------
+    const canvas    = document.getElementById("game");
+    const ctx       = canvas.getContext("2d");      // ctx = our pencil for drawing
+    const W         = canvas.width;                 // 400
+    const H         = canvas.height;                // 520
+    const scoreText = document.getElementById("score");
+    const livesText = document.getElementById("lives");
+    const message   = document.getElementById("message");
+    const startBtn  = document.getElementById("startBtn");
+
+    // Load Bubu's picture
+    const bearImg = new Image();
+    bearImg.src = "bear.png";
+    bearImg.onload = draw;          // when the picture arrives, draw the screen
+
+    // ---------- 3. VARIABLES: things that change while we play ----------
+    const player = { x: W / 2, y: H - 55 };   // x = left-right position of Bubu's middle
+    let bullets = [];        // list of hearts flying up
+    let enemies = [];        // list of monsters falling down
+    let score = 0;
+    let lives = START_LIVES;
+    let running = false;
+    let lastTime = null;     // used to measure time between pictures
+    let shootTimer = 0;      // counts down to the next shot
+    let spawnTimer = 0;      // counts down to the next monster
+    let spawnDelay = 1.2;    // seconds between monsters (gets smaller = harder!)
+    const keys = { left: false, right: false };
+
+    // ---------- 4. FUNCTIONS ----------
+
+    // Show the lives as hearts, like ❤️❤️❤️
+    function showLives() {
+      livesText.textContent = lives > 0 ? "❤️".repeat(lives) : "💔";
+    }
+
+    // Distance between two points (used to see if two things touch)
+    function distance(x1, y1, x2, y2) {
+      return Math.hypot(x1 - x2, y1 - y2);
+    }
+
+    // Recipe: start a new game
+    function startGame() {
+      bullets = [];
+      enemies = [];
+      score = 0;
+      lives = START_LIVES;
+      spawnDelay = 1.2;
+      spawnTimer = 0.5;
+      shootTimer = 0;
+      player.x = W / 2;
+      lastTime = null;
+      running = true;
+
+      scoreText.textContent = score;
+      showLives();
+      message.textContent = "Shoot them all!";
+      startBtn.disabled = true;
+
+      requestAnimationFrame(loop);    // "please call loop() before the next screen refresh"
+    }
+
+    // Recipe: the game is over
+    function endGame() {
+      running = false;
+      message.textContent = "Game over! Your score: " + score;
+      startBtn.disabled = false;
+      startBtn.textContent = "Play again";
+      draw();
+    }
+
+    // THE GAME LOOP: runs about 60 times every second while you play
+    function loop(now) {
+      if (!running) return;
+
+      if (lastTime === null) lastTime = now;
+      const dt = Math.min((now - lastTime) / 1000, 0.05);   // seconds since the last picture
+      lastTime = now;
+
+      update(dt);   // 1) move everything a tiny bit
+      draw();       // 2) draw everything
+      requestAnimationFrame(loop);   // 3) do it all again
+    }
+
+    // Move things and check what touches what
+    function update(dt) {
+      // Move Bubu with the arrow keys (or A and D)
+      if (keys.left)  player.x -= PLAYER_SPEED * dt;
+      if (keys.right) player.x += PLAYER_SPEED * dt;
+      player.x = Math.max(PLAYER_SIZE / 2, Math.min(W - PLAYER_SIZE / 2, player.x));
+
+      // Shoot a heart every SHOOT_DELAY seconds
+      shootTimer -= dt;
+      if (shootTimer <= 0) {
+        bullets.push({ x: player.x, y: player.y - PLAYER_SIZE / 2 });
+        shootTimer = SHOOT_DELAY;
+      }
+
+      // Make a new monster every spawnDelay seconds
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        enemies.push({
+          x: ENEMY_RADIUS + Math.random() * (W - 2 * ENEMY_RADIUS),   // random spot at the top
+          y: -ENEMY_RADIUS,
+          speed: 70 + Math.random() * 50 + Math.min(score * 2, 110)    // more points = faster monsters
+        });
+        spawnDelay = Math.max(0.5, spawnDelay - 0.02);                 // and they come more often
+        spawnTimer = spawnDelay;
+      }
+
+      // Move hearts up and monsters down
+      for (const b of bullets) b.y -= BULLET_SPEED * dt;
+      for (const e of enemies) e.y += e.speed * dt;
+
+      // Did a heart hit a monster?
+      for (const e of enemies) {
+        for (const b of bullets) {
+          if (!b.used && !e.dead &&
+              distance(b.x, b.y, e.x, e.y) < ENEMY_RADIUS + BULLET_RADIUS) {
+            b.used = true;
+            e.dead = true;
+            score = score + 1;
+            scoreText.textContent = score;
+          }
+        }
+      }
+
+      // Did a monster reach the bottom or touch Bubu? Then we lose a life.
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const touchesBubu = distance(e.x, e.y, player.x, player.y) < ENEMY_RADIUS + PLAYER_SIZE * 0.4;
+        if (e.y > H + ENEMY_RADIUS || touchesBubu) {
+          e.dead = true;
+          lives = lives - 1;
+          showLives();
+        }
+      }
+
+      // Throw away used hearts, dead monsters, and hearts that left the screen
+      bullets = bullets.filter(b => !b.used && b.y > -20);
+      enemies = enemies.filter(e => !e.dead);
+
+      if (lives <= 0) endGame();
+    }
+
+    // Draw everything on the canvas
+    function draw() {
+      ctx.clearRect(0, 0, W, H);          // erase the old picture
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      ctx.font = "22px Arial";            // hearts
+      for (const b of bullets) ctx.fillText("❤️", b.x, b.y);
+
+      ctx.font = (ENEMY_RADIUS * 2) + "px Arial";   // monsters
+      for (const e of enemies) ctx.fillText(ENEMY_EMOJI, e.x, e.y);
+
+      // Bubu (if the picture did not load, draw a bear emoji instead)
+      if (bearImg.complete && bearImg.naturalWidth > 0) {
+        ctx.drawImage(bearImg, player.x - PLAYER_SIZE / 2, player.y - PLAYER_SIZE / 2, PLAYER_SIZE, PLAYER_SIZE);
+      } else {
+        ctx.font = PLAYER_SIZE + "px Arial";
+        ctx.fillText("🐻", player.x, player.y);
+      }
+    }
+
+    // ---------- 5. EVENTS: what the player does ----------
+
+    // Mouse or finger: Bubu follows it left and right
+    function followPointer(event) {
+      const box = canvas.getBoundingClientRect();           // where the canvas is on screen
+      player.x = (event.clientX - box.left) * (W / box.width);
+      player.x = Math.max(PLAYER_SIZE / 2, Math.min(W - PLAYER_SIZE / 2, player.x));
+    }
+    canvas.addEventListener("pointermove", followPointer);
+    canvas.addEventListener("pointerdown", followPointer);
+
+    // Keyboard
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowLeft"  || event.key === "a") keys.left = true;
+      if (event.key === "ArrowRight" || event.key === "d") keys.right = true;
+      if (running && event.key.startsWith("Arrow")) event.preventDefault();   // stop the page from scrolling
+    });
+    document.addEventListener("keyup", function (event) {
+      if (event.key === "ArrowLeft"  || event.key === "a") keys.left = false;
+      if (event.key === "ArrowRight" || event.key === "d") keys.right = false;
+    });
+
+    startBtn.addEventListener("click", startGame);
+
+    draw();   // draw the first picture so the board is not empty
+  </script>
+</body>
+</html>
