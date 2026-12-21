@@ -11,7 +11,7 @@
      JavaScript draws on it again and again, about 60 times per second.
      That is how every moving game works: erase, move things a tiny bit, draw again.
 
-     IMPORTANT: bear.png must be in the SAME folder as this file. -->
+     IMPORTANT: bears-transparent.png (your picture) must be in the SAME folder as this file. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -71,13 +71,13 @@
 
 <body>
   <!-- ===================== PART 2: HTML (what is on the page) ===================== -->
-  <h1> DON'T TOUCH MY MOON 🌙</h1>
+  <h1>🐻 Bubu Shooter</h1>
 
   <p id="hud">Score: <span id="score">0</span> &nbsp;|&nbsp; Lives: <span id="lives">❤️❤️❤️</span></p>
 
   <canvas id="game" width="400" height="520"></canvas>
 
-  <p id="message">Move your mouse or finger, or use the ← → keys. Bubu shoots hearts by herself!</p>
+  <p id="message">Move your mouse or finger, or use the ← → keys. They shoot hearts by themselves!</p>
   <button id="startBtn">Start</button>
 
   <!-- ===================== PART 3: JavaScript (the brain) ===================== -->
@@ -87,7 +87,9 @@
     const SHOOT_DELAY   = 0.30;   // seconds between shots (smaller = shoots faster)
     const BULLET_SPEED  = 520;    // how fast hearts fly up
     const PLAYER_SPEED  = 320;    // how fast the arrow keys move Bubu
-    const PLAYER_SIZE   = 70;     // size of Bubu in pixels
+    const PLAYER_SIZE   = 70;     // size of the "touch zone" around the player
+    const PICTURE_FILE  = "bears-transparent.png";   // YOUR picture (same folder, same name)
+    const PICTURE_HEIGHT = 110;   // how tall your picture is drawn (try 140!)
     const ENEMY_EMOJI   = "👾";   // try 🍅 or 👻 or 🐛
     const ENEMY_RADIUS  = 20;     // how big the monsters are
     const BULLET_RADIUS = 10;
@@ -102,9 +104,9 @@
     const message   = document.getElementById("message");
     const startBtn  = document.getElementById("startBtn");
 
-    // Load Bubu's picture
+    // Load your picture
     const bearImg = new Image();
-    bearImg.src = "bear.png";
+    bearImg.src = PICTURE_FILE;
     bearImg.onload = draw;          // when the picture arrives, draw the screen
 
     // ---------- 3. VARIABLES: things that change while we play ----------
@@ -185,7 +187,7 @@
       // Shoot a heart every SHOOT_DELAY seconds
       shootTimer -= dt;
       if (shootTimer <= 0) {
-        bullets.push({ x: player.x, y: player.y - PLAYER_SIZE / 2 });
+        bullets.push({ x: player.x, y: player.y - PICTURE_HEIGHT / 2 });   // hearts start at the top of the picture
         shootTimer = SHOOT_DELAY;
       }
 
@@ -243,14 +245,16 @@
       ctx.textBaseline = "middle";
 
       ctx.font = "22px Arial";            // hearts
-      for (const b of bullets) ctx.fillText("💣", b.x, b.y);
+      for (const b of bullets) ctx.fillText("❤️", b.x, b.y);
 
       ctx.font = (ENEMY_RADIUS * 2) + "px Arial";   // monsters
       for (const e of enemies) ctx.fillText(ENEMY_EMOJI, e.x, e.y);
 
-      // Bubu (if the picture did not load, draw a bear emoji instead)
+      // Your picture (if it did not load, draw a bear emoji instead)
       if (bearImg.complete && bearImg.naturalWidth > 0) {
-        ctx.drawImage(bearImg, player.x - PLAYER_SIZE / 2, player.y - PLAYER_SIZE / 2, PLAYER_SIZE, PLAYER_SIZE);
+        // keep the picture's own shape: it is tall, not square
+        const pictureWidth = PICTURE_HEIGHT * bearImg.naturalWidth / bearImg.naturalHeight;
+        ctx.drawImage(bearImg, player.x - pictureWidth / 2, player.y - PICTURE_HEIGHT / 2, pictureWidth, PICTURE_HEIGHT);
       } else {
         ctx.font = PLAYER_SIZE + "px Arial";
         ctx.fillText("🐻", player.x, player.y);
