@@ -71,7 +71,7 @@
 
 <body>
   <!-- ===================== PART 2: HTML (what is on the page) ===================== -->
-  <h1>🐻 Bubu Shooter</h1>
+  <h1> DON'T TOUCH MY MOON 🌙</h1>
 
   <p id="hud">Score: <span id="score">0</span> &nbsp;|&nbsp; Lives: <span id="lives">❤️❤️❤️</span></p>
 
@@ -243,7 +243,7 @@
       ctx.textBaseline = "middle";
 
       ctx.font = "22px Arial";            // hearts
-      for (const b of bullets) ctx.fillText("❤️", b.x, b.y);
+      for (const b of bullets) ctx.fillText("💣", b.x, b.y);
 
       ctx.font = (ENEMY_RADIUS * 2) + "px Arial";   // monsters
       for (const e of enemies) ctx.fillText(ENEMY_EMOJI, e.x, e.y);
